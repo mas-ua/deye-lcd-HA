@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Демо карточки Home Assistant</title>
+  <style>
+    /* Имитация переменных темы Home Assistant */
+    :root {
+      --primary-background-color: #111111;
+      --card-background-color: #1c1c1c;
+      --primary-text-color: #e1e1e1;
+      --secondary-text-color: #9b9b9b;
+      --primary-color: #03a9f4;
+      --ha-card-border-radius: 12px;
+      --ha-card-border-width: 1px;
+      --ha-card-border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    body {
+      background-color: var(--primary-background-color);
+      color: var(--primary-text-color);
+      font-family: Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+
+    #preview-container {
+      width: 100%;
+      max-width: 420px;
+    }
+
+    /* Базовый стиль для ha-card, если карточка использует этот тег */
+    ha-card {
+      display: block;
+      background: var(--card-background-color);
+      border-radius: var(--ha-card-border-radius);
+      border: var(--ha-card-border-width) solid var(--ha-card-border-color);
+      padding: 16px;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="preview-container"></div>
+
+  <!-- 1. Подключаем JS-файл вашей карточки -->
+  <script type="module" src="./my-card.js"></script>
+
+  <!-- 2. Инициализируем карточку и передаём фейковые данные Home Assistant -->
+  <script type="module">
+    // Укажите имя тега вашей карточки (из customElements.define)
+    const CARD_TAG = 'my-custom-card';
+
+    // Конфигурация (как в YAML-редакторе Lovelace)
+    const cardConfig = {
+      type: `custom:${CARD_TAG}`,
+      entity: 'light.living_room',
+      name: 'Свет в гостиной'
+    };
+
+    // Имитация объекта hass с тестовыми устройствами
+    const mockHass = {
+      states: {
+        'light.living_room': {
+          entity_id: 'light.living_room',
+          state: 'on',
+          attributes: {
+            friendly_name: 'Свет в гостиной',
+            brightness: 200
+          }
+        }
+      },
+      // Обработка нажатий / вызова сервисов для проверки интерактива
+      callService(domain, service, data) {
+        console.log(`Вызов сервиса: ${domain}.${service}`, data);
+        const entityId = data?.entity_id;
+        if (entityId && this.states[entityId]) {
+          const current = this.states[entityId].state;
+          this.states[entityId].state = current === 'on' ? 'off' : 'on';
+          // Обновляем карточку после изменения состояния
+          cardElement.hass = { ...this };
+        }
+      }
+    };
+
+    // Создаём элемент после регистрации веб-компонента
+    customElements.whenDefined(CARD_TAG).then(() => {
+      const cardElement = document.createElement(CARD_TAG);
+      cardElement.setConfig(cardConfig);
+      cardElement.hass = mockHass;
+      document.getElementById('preview-container').appendChild(cardElement);
+      window.cardElement = cardElement; // для отладки в консоли
+    });
+  </script>
+
+</body>
+</html>
