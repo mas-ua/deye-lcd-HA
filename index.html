@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="uk">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Демо карточки Home Assistant</title>
+  <title>Deye · LCD ТЕХНіКА — Демо</title>
   <style>
-    /* Имитация переменных темы Home Assistant */
     :root {
       --primary-background-color: #111111;
       --card-background-color: #1c1c1c;
@@ -26,22 +25,21 @@
       align-items: center;
       min-height: 100vh;
       margin: 0;
-      padding: 20px;
+      padding: 16px;
+      box-sizing: border-box;
     }
 
     #preview-container {
       width: 100%;
-      max-width: 420px;
+      max-width: 520px;
     }
 
-    /* Базовый стиль для ha-card, если карточка использует этот тег */
     ha-card {
       display: block;
       background: var(--card-background-color);
       border-radius: var(--ha-card-border-radius);
       border: var(--ha-card-border-width) solid var(--ha-card-border-color);
-      padding: 16px;
-      box-sizing: border-box;
+      overflow: hidden;
     }
   </style>
 </head>
@@ -49,42 +47,89 @@
 
   <div id="preview-container"></div>
 
-  <!-- 1. Подключаем скрипт карточки -->
   <script type="module" src="./deye-lcd-tehnika.js"></script>
 
-  <!-- 2. Автоматически находим тег и запускаем карточку -->
   <script type="module">
-    // Даём скрипту карточки зарегистрироваться в window.customCards
-    setTimeout(() => {
-      const cardInfo = (window.customCards || [])[0];
-      const CARD_TAG = cardInfo ? cardInfo.type : 'deye-lcd-card';
+    const CARD_TAG = 'deye-lcd-tehnika';
 
-      console.log('Найден тег карточки:', CARD_TAG);
+    const cardConfig = {
+      type: `custom:${CARD_TAG}`,
+      inverter_model: "8",
+      inverter_phases: "1",
+      pv_power: "sensor.deye_pv_power",
+      grid_power: "sensor.deye_grid_power",
+      load_power: "sensor.deye_load_power",
+      battery_power: "sensor.deye_battery_power",
+      battery_soc: "sensor.deye_battery",
+      grid_connected: "binary_sensor.deye_grid",
+      inverter_status: "sensor.deye_device_state"
+    };
 
-      customElements.whenDefined(CARD_TAG).then(() => {
-        const cardElement = document.createElement(CARD_TAG);
-        
-        // Передаём базовый конфиг
-        if (cardElement.setConfig) {
-          cardElement.setConfig({
-            type: `custom:${CARD_TAG}`
-          });
+    const mockHass = {
+      themes: { darkMode: true },
+      states: {
+        "sensor.deye_pv_power": {
+          entity_id: "sensor.deye_pv_power",
+          state: "4650",
+          attributes: { unit_of_measurement: "W", friendly_name: "PV Power" }
+        },
+        "sensor.deye_load_power": {
+          entity_id: "sensor.deye_load_power",
+          state: "1850",
+          attributes: { unit_of_measurement: "W", friendly_name: "Load Power" }
+        },
+        "sensor.deye_battery_power": {
+          entity_id: "sensor.deye_battery_power",
+          state: "-1600",
+          attributes: { unit_of_measurement: "W", friendly_name: "Battery Power" }
+        },
+        "sensor.deye_grid_power": {
+          entity_id: "sensor.deye_grid_power",
+          state: "-1200",
+          attributes: { unit_of_measurement: "W", friendly_name: "Grid Power" }
+        },
+        "sensor.deye_battery": {
+          entity_id: "sensor.deye_battery",
+          state: "78",
+          attributes: { unit_of_measurement: "%", friendly_name: "Battery SOC" }
+        },
+        "binary_sensor.deye_grid": {
+          entity_id: "binary_sensor.deye_grid",
+          state: "on",
+          attributes: { friendly_name: "Grid Connected" }
+        },
+        "sensor.deye_device_state": {
+          entity_id: "sensor.deye_device_state",
+          state: "Normal",
+          attributes: { friendly_name: "Inverter Status" }
         }
+      },
+      callService(domain, service, data) {
+        console.log("Сервис:", domain, service, data);
+      }
+    };
 
-        // Имитация объекта hass
-        cardElement.hass = {
-          states: {},
-          callService(domain, service, data) {
-            console.log('Вызов сервиса:', domain, service, data);
-          }
-        };
+    customElements.whenDefined(CARD_TAG).then(() => {
+      const cardElement = document.createElement(CARD_TAG);
+      cardElement.setConfig(cardConfig);
+      cardElement.hass = mockHass;
+      document.getElementById("preview-container").appendChild(cardElement);
 
-        document.getElementById('preview-container').appendChild(cardElement);
-        window.cardElement = cardElement;
-      });
-    }, 100);
+      // Имитация работы инвертора в реальном времени каждые 2 секунды
+      setInterval(() => {
+        const pv = Math.round(4400 + Math.random() * 500);
+        const load = Math.round(1700 + Math.random() * 400);
+        const bat = -1500;
+        const grid = -(pv - load + bat);
+
+        mockHass.states["sensor.deye_pv_power"].state = String(pv);
+        mockHass.states["sensor.deye_load_power"].state = String(load);
+        mockHass.states["sensor.deye_grid_power"].state = String(grid);
+
+        cardElement.hass = { ...mockHass, states: { ...mockHass.states } };
+      }, 2000);
+    });
   </script>
-
 
 </body>
 </html>
